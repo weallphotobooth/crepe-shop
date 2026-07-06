@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ο Μάγος — Κρεπερί | Online Παραγγελία</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="page wrap">
+    <div class="menu-layout">
+      <aside class="side-nav" id="side-nav"></aside>
+
+      <div>
+        <div class="info-box">
+          Για παραγγελίες άνω των 25 ευρώ δώρο μια κρέπα σοκολάτα - μπισκότο. Εξαιρούνται οι προσφορές!<br />
+          Οι σοκολάτες μας είναι Callebaut.
+        </div>
+
+        <div class="search-box">
+          <input type="text" id="search" placeholder="Γρήγορη αναζήτηση προϊόντος..." autocomplete="off" />
+        </div>
+
+        <section class="menu-section" id="sec-recs">
+          <div class="section-head"><h2>Οι προτάσεις μας</h2><span class="chev">⌃</span></div>
+          <div class="section-body"><div class="rec-grid" id="rec-grid"></div></div>
+        </section>
+
+        <div id="menu-root"><div class="empty-state"><div class="big">🥞</div>Φόρτωση μενού…</div></div>
+
+        <section class="menu-section" id="info">
+          <div class="section-head"><h2>Πληροφορίες</h2><span class="chev">⌃</span></div>
+          <div class="section-body">
+            <div class="card" style="margin-top:12px">
+              <p><strong>Ο Μάγος — Κρεπερί</strong></p>
+              <p class="muted">Παραγγελίες online για παραλαβή ή διανομή. Πληρωμή με κάρτα online ή κατά την παράδοση (μετρητά/κάρτα).</p>
+              <p class="muted">Μπορείς να ακυρώσεις την παραγγελία σου όσο βρίσκεται ακόμη σε κατάσταση «Ελήφθη».</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">Ο Μάγος · Κρεπερί · <a href="/order.html">Φτιάξε τη δική σου κρέπα</a></footer>
+
+  <script src="/js/app.js"></script>
+  <script>
+    Shop.renderHeader("menu");
+    var products = [];
+
+    function rowHtml(p, striped) {
+      var isByo = p.category === "byo";
+      var badge = p.recommended ? '<span class="badge-rec">ΠΡΟΤΕΙΝΕΤΑΙ</span>' : "";
+      var price = '<div class="prod-price"><span class="now">' + Shop.money(p.price_cents) + "</span>" +
+        (p.original_price_cents ? '<span class="old">' + Shop.money(p.original_price_cents) + "</span>" : "") + "</div>";
+      var desc = p.description ? '<div class="prod-desc">' + Shop.esc(p.description) + "</div>" : "";
+      var attrs = isByo
+        ? ' data-byo="/order.html?base=' + p.id.replace("byo-", "base-") + '"'
+        : ' data-add="' + p.id + '"';
+      return '<div class="prod-row' + (striped ? " striped" : "") + '"' + attrs +
+        (p.description ? ' title="' + Shop.esc(p.description) + '"' : "") +
+        ' data-name="' + Shop.esc(p.name.toLowerCase()) + '">' +
+        '<div class="prod-thumb">' + Shop.thumbHtml(p) + "</div>" +
+        '<div class="prod-info"><div class="prod-name">' + badge + Shop.esc(p.name) + "</div>" + desc + "</div>" +
+        price + "</div>";
+    }
+
+    function gridHtml(items) {
+      return '<div class="prod-grid">' + items.map(function (p, i) {
+        return rowHtml(p, Math.floor(i / 2) % 2 === 0);
+      }).join("") + "</div>";
+    }
+
+    function render() {
+      var root = document.getElementById("menu-root");
+      var nav = document.getElementById("side-nav");
+      var navHtml = '<a href="#sec-recs" data-sec="sec-recs" class="current">Οι προτάσεις μας</a>';
+      var html = "";
+      Shop.CATEGORIES.forEach(function (cat) {
+        var items = products.filter(function (p) { return p.category === cat.key; });
+        if (!items.length) return;
+        navHtml += '<a href="#sec-' + cat.key + '" data-sec="sec-' + cat.key + '">' + cat.label + "</a>";
+        var body = "";
+        if (cat.note) body += '<p class="section-note">' + cat.note + "</p>";
+        if (cat.subs) {
+          cat.subs.forEach(function (sub) {
+            var subItems = items.filter(function (p) { return p.subcategory === sub; });
+            if (!subItems.length) return;
+            body += '<div class="subhead">' + sub + "</div>" + gridHtml(subItems);
+          });
+          var rest = items.filter(function (p) { return !p.subcategory || cat.subs.indexOf(p.subcategory) === -1; });
+          if (rest.length) body += gridHtml(rest);
+        } else {
+          body += gridHtml(items);
+        }
+        html += '<section class="menu-section" id="sec-' + cat.key + '">' +
+          '<div class="section-head"><h2>' + cat.label + '</h2><span class="chev">⌃</span></div>' +
+          '<div class="section-body">' + body + "</div></section>";
+      });
+      root.innerHTML = html;
+      nav.innerHTML = navHtml;
+
+      var recs = products.filter(function (p) { return p.recommended; }).slice(0, 8);
+      document.getElementById("rec-grid").innerHTML = recs.map(function (p) {
+        var attrs = p.category === "byo"
+          ? ' data-byo="/order.html?base=' + p.id.replace("byo-", "base-") + '"'
+          : ' data-add="' + p.id + '"';
+        return '<a class="rec-card"' + attrs + ">" +
+          '<div class="ph">' + Shop.thumbHtml(p) + "</div>" +
+          '<div class="nm">' + Shop.esc(p.name) + "</div>" +
+          '<div class="pr">' + Shop.money(p.price_cents) + "</div></a>";
+      }).join("");
+
+      wire();
+    }
+
+    function wire() {
+      document.querySelectorAll("[data-add]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          var p = products.find(function (x) { return x.id === el.dataset.add; });
+          if (!p) return;
+          Shop.cartAdd({ productId: p.id, name: p.name, unitPriceCents: p.price_cents, quantity: 1 });
+          Shop.toast("Προστέθηκε στο καλάθι: " + p.name, "success");
+        });
+      });
+      document.querySelectorAll("[data-byo]").forEach(function (el) {
+        el.addEventListener("click", function () { location.href = el.dataset.byo; });
+      });
+      document.querySelectorAll(".section-head").forEach(function (head) {
+        head.addEventListener("click", function () {
+          head.parentElement.classList.toggle("collapsed");
+        });
+      });
+
+      var spy = new IntersectionObserver(function (entries) {
+        var visible = entries.filter(function (e) { return e.isIntersecting; })
+          .sort(function (a, b) { return a.boundingClientRect.top - b.boundingClientRect.top; });
+        if (!visible.length) return;
+        var id = visible[0].target.id;
+        document.querySelectorAll("#side-nav a").forEach(function (a) {
+          a.classList.toggle("current", a.dataset.sec === id);
+        });
+      }, { rootMargin: "-20% 0px -65% 0px" });
+      document.querySelectorAll(".menu-section").forEach(function (sec) { spy.observe(sec); });
+    }
+
+    document.getElementById("search").addEventListener("input", function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll(".prod-row").forEach(function (row) {
+        row.style.display = !q || (row.dataset.name || "").indexOf(q) !== -1 ? "" : "none";
+      });
+      document.querySelectorAll("#menu-root .menu-section").forEach(function (sec) {
+        var any = Array.prototype.some.call(sec.querySelectorAll(".prod-row"), function (r) {
+          return r.style.display !== "none";
+        });
+        sec.style.display = any ? "" : "none";
+      });
+    });
+
+    (async function () {
+      var data = await Shop.api("/api/menu");
+      products = data.products || [];
+      render();
+    })();
+  </script>
+</body>
+</html>

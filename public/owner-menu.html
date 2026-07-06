@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Διαχείριση Μενού — Ο Μάγος</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="page wrap" style="max-width:980px">
+    <h1 class="page-title">Διαχείριση Μενού</h1>
+    <p class="page-sub">Οι αλλαγές εμφανίζονται αμέσως στους πελάτες. Η απόκρυψη κρύβει το προϊόν χωρίς να χαθεί το ιστορικό.</p>
+
+    <div class="tabs" id="mode-tabs">
+      <button class="tab active" data-mode="products">Προϊόντα καταλόγου</button>
+      <button class="tab" data-mode="ingredients">Υλικά για «Φτιάξε τη δική σου»</button>
+    </div>
+
+    <!-- ------------------------------ ΠΡΟΪΟΝΤΑ ------------------------------ -->
+    <div id="mode-products">
+      <div class="card" style="margin-bottom:18px">
+        <h3 style="font-size:17px">Νέο προϊόν</h3>
+        <div class="row" style="align-items:flex-end">
+          <label class="field" style="flex:2;min-width:220px;margin:0"><span>Όνομα</span>
+            <input type="text" id="p-name" placeholder="π.χ. Γλυκιά Κρέπα Praline" />
+          </label>
+          <label class="field" style="flex:1;min-width:170px;margin:0"><span>Κατηγορία</span>
+            <select id="p-category"></select>
+          </label>
+          <label class="field" style="flex:1;min-width:120px;margin:0"><span>Υποκατηγορία</span>
+            <input type="text" id="p-sub" placeholder="π.χ. Mini" />
+          </label>
+          <label class="field" style="flex:0 0 100px;margin:0"><span>Τιμή (€)</span>
+            <input type="number" id="p-price" min="0" step="0.10" value="3.00" />
+          </label>
+          <label class="field" style="flex:0 0 auto;margin:0"><span>Προτείνεται</span>
+            <input type="checkbox" id="p-rec" style="width:22px;height:22px" />
+          </label>
+          <button class="btn btn-primary" id="p-add">Προσθήκη</button>
+        </div>
+        <label class="field" style="margin-top:10px"><span>Περιγραφή (προαιρετικό)</span>
+          <input type="text" id="p-desc" placeholder="π.χ. με τυρί, μπέικον, σως" />
+        </label>
+      </div>
+      <div id="p-sections"><div class="empty-state">Φόρτωση…</div></div>
+    </div>
+
+    <!-- ------------------------------- ΥΛΙΚΑ -------------------------------- -->
+    <div id="mode-ingredients" style="display:none">
+      <div class="card" style="margin-bottom:18px">
+        <h3 style="font-size:17px">Νέο υλικό</h3>
+        <div class="row" style="align-items:flex-end">
+          <label class="field" style="flex:2;margin:0"><span>Όνομα</span>
+            <input type="text" id="i-name" placeholder="π.χ. Κατσικίσιο τυρί" />
+          </label>
+          <label class="field" style="flex:1;margin:0"><span>Κατηγορία</span>
+            <select id="i-category">
+              <option value="base">Βάση</option>
+              <option value="sweet" selected>Γλυκό υλικό</option>
+              <option value="savory">Αλμυρό υλικό</option>
+              <option value="extra">Σως / Έξτρα</option>
+            </select>
+          </label>
+          <label class="field" style="flex:0 0 100px;margin:0"><span>Τιμή (€)</span>
+            <input type="number" id="i-price" min="0" step="0.10" value="0.50" />
+          </label>
+          <button class="btn btn-primary" id="i-add">Προσθήκη</button>
+        </div>
+      </div>
+      <div id="i-sections"><div class="empty-state">Φόρτωση…</div></div>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    var ING_CATS = [["base", "🥞 Βάσεις"], ["sweet", "🍫 Γλυκά υλικά"], ["savory", "🧀 Αλμυρά υλικά"], ["extra", "🥣 Σως & Έξτρα"]];
+    var ingredients = [], products = [];
+
+    var catSelect = document.getElementById("p-category");
+    catSelect.innerHTML = Shop.CATEGORIES.map(function (c) {
+      return '<option value="' + c.key + '">' + c.label + "</option>";
+    }).join("");
+    catSelect.value = "sweet_crepe";
+
+    // ---- tabs
+    document.querySelectorAll("#mode-tabs .tab").forEach(function (t) {
+      t.addEventListener("click", function () {
+        document.querySelectorAll("#mode-tabs .tab").forEach(function (x) { x.classList.remove("active"); });
+        t.classList.add("active");
+        document.getElementById("mode-products").style.display = t.dataset.mode === "products" ? "" : "none";
+        document.getElementById("mode-ingredients").style.display = t.dataset.mode === "ingredients" ? "" : "none";
+      });
+    });
+
+    // ---- products
+    function renderProducts() {
+      var host = document.getElementById("p-sections");
+      host.innerHTML = Shop.CATEGORIES.map(function (cat) {
+        var rows = products.filter(function (p) { return p.category === cat.key; }).map(function (p) {
+          return '<tr class="' + (p.active ? "" : "inactive") + '" data-id="' + p.id + '">' +
+            '<td><button class="admin-thumb" data-act="photo" title="Αλλαγή φωτογραφίας">' + Shop.thumbHtml(p) + "</button></td>" +
+            '<td><input class="inline-name" data-field="name" value="' + Shop.esc(p.name) + '" />' +
+              (p.subcategory ? '<div class="muted" style="font-size:11.5px">' + Shop.esc(p.subcategory) + "</div>" : "") + "</td>" +
+            '<td><input class="inline-price" data-field="price" type="number" min="0" step="0.10" value="' + (p.price_cents / 100).toFixed(2) + '" /></td>' +
+            "<td>" + (p.recommended ? '<span class="badge-rec">ΠΡΟΤΕΙΝΕΤΑΙ</span>' : "") +
+              '<span class="badge ' + (p.active ? "green" : "gray") + '">' + (p.active ? "Ενεργό" : "Κρυφό") + "</span></td>" +
+            '<td class="row" style="gap:5px;flex-wrap:nowrap">' +
+              '<button class="btn btn-secondary btn-sm" data-act="toggle">' + (p.active ? "Απόκρυψη" : "Εμφάνιση") + "</button>" +
+              '<button class="btn btn-secondary btn-sm" data-act="rec">' + (p.recommended ? "★" : "☆") + "</button>" +
+              '<button class="btn btn-danger btn-sm" data-act="delete">Διαγραφή</button>' +
+              (p.image_ver ? '<button class="btn btn-secondary btn-sm" data-act="delphoto" title="Αφαίρεση φωτογραφίας">📷✕</button>' : "") +
+            "</td></tr>";
+        }).join("");
+        if (!rows) return "";
+        return '<div class="card" style="margin-bottom:16px"><h3 style="font-size:17px">' + cat.label + "</h3>" +
+          '<table class="admin-table"><thead><tr><th></th><th>Όνομα</th><th>Τιμή</th><th>Κατάσταση</th><th>Ενέργειες</th></tr></thead>' +
+          "<tbody>" + rows + "</tbody></table></div>";
+      }).join("");
+      wireTable(host, products, "/api/menu/products/");
+    }
+
+    // ---- ingredients
+    function renderIngredients() {
+      var host = document.getElementById("i-sections");
+      host.innerHTML = ING_CATS.map(function (pair) {
+        var rows = ingredients.filter(function (i) { return i.category === pair[0]; }).map(function (ing) {
+          return '<tr class="' + (ing.active ? "" : "inactive") + '" data-id="' + ing.id + '">' +
+            '<td><button class="admin-thumb" data-act="photo" title="Αλλαγή φωτογραφίας">' + Shop.thumbHtml(ing) + "</button></td>" +
+            '<td><input class="inline-name" data-field="name" value="' + Shop.esc(ing.name) + '" /></td>' +
+            '<td><input class="inline-price" data-field="price" type="number" min="0" step="0.10" value="' + (ing.price_cents / 100).toFixed(2) + '" /></td>' +
+            '<td><span class="badge ' + (ing.active ? "green" : "gray") + '">' + (ing.active ? "Ενεργό" : "Κρυφό") + "</span></td>" +
+            '<td class="row" style="gap:5px;flex-wrap:nowrap">' +
+              '<button class="btn btn-secondary btn-sm" data-act="toggle">' + (ing.active ? "Απόκρυψη" : "Εμφάνιση") + "</button>" +
+              '<button class="btn btn-danger btn-sm" data-act="delete">Διαγραφή</button>' +
+              (ing.image_ver ? '<button class="btn btn-secondary btn-sm" data-act="delphoto" title="Αφαίρεση φωτογραφίας">📷✕</button>' : "") +
+            "</td></tr>";
+        }).join("");
+        return '<div class="card" style="margin-bottom:16px"><h3 style="font-size:17px">' + pair[1] + "</h3>" +
+          '<table class="admin-table"><thead><tr><th></th><th>Όνομα</th><th>Τιμή</th><th>Κατάσταση</th><th>Ενέργειες</th></tr></thead>' +
+          "<tbody>" + (rows || '<tr><td colspan="5" class="muted">Τίποτα εδώ.</td></tr>') + "</tbody></table></div>";
+      }).join("");
+      wireTable(host, ingredients, "/api/menu/items/");
+    }
+
+    function wireTable(host, list, apiBase) {
+      host.querySelectorAll("tr[data-id]").forEach(function (tr) {
+        var id = tr.dataset.id;
+        tr.querySelectorAll("input[data-field]").forEach(function (input) {
+          input.addEventListener("change", async function () {
+            var body = input.dataset.field === "name"
+              ? { name: input.value }
+              : { price_cents: Math.round(parseFloat(input.value || "0") * 100) };
+            try {
+              await Shop.api(apiBase + id, { method: "PATCH", body: body });
+              Shop.toast("Αποθηκεύτηκε ✓", "success");
+              await load(false);
+            } catch (err) { Shop.toast(err.message, "error"); }
+          });
+        });
+        tr.querySelectorAll("[data-act]").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            var item = list.find(function (i) { return i.id === id; });
+            if (btn.dataset.act === "photo") { pickPhoto(id); return; }
+            try {
+              if (btn.dataset.act === "delphoto") {
+                await Shop.api("/api/menu/image/" + id, { method: "DELETE" });
+                Shop.toast("Η φωτογραφία αφαιρέθηκε.", "success");
+              } else if (btn.dataset.act === "toggle") {
+                await Shop.api(apiBase + id, { method: "PATCH", body: { active: !item.active } });
+                Shop.toast(item.active ? "Κρύφτηκε από τους πελάτες." : "Εμφανίζεται ξανά στους πελάτες.", "success");
+              } else if (btn.dataset.act === "rec") {
+                await Shop.api(apiBase + id, { method: "PATCH", body: { recommended: !item.recommended } });
+                Shop.toast(item.recommended ? "Αφαιρέθηκε από τις προτάσεις." : "Μπήκε στις προτάσεις.", "success");
+              } else {
+                if (!confirm('Οριστική διαγραφή του "' + item.name + '"; (Η απόκρυψη είναι συνήθως ασφαλέστερη.)')) return;
+                await Shop.api(apiBase + id, { method: "DELETE" });
+                Shop.toast("Διαγράφηκε.", "success");
+              }
+              await load();
+            } catch (err) { Shop.toast(err.message, "error"); }
+          });
+        });
+      });
+    }
+
+    // ---- φωτογραφίες: επιλογή αρχείου, σμίκρυνση στον browser, ανέβασμα
+    var photoTarget = null;
+    var photoInput = document.createElement("input");
+    photoInput.type = "file";
+    photoInput.accept = "image/jpeg,image/png,image/webp";
+    photoInput.style.display = "none";
+    document.body.appendChild(photoInput);
+
+    function pickPhoto(id) { photoTarget = id; photoInput.value = ""; photoInput.click(); }
+
+    photoInput.addEventListener("change", function () {
+      var file = photoInput.files && photoInput.files[0];
+      if (!file || !photoTarget) return;
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = async function () {
+        URL.revokeObjectURL(url);
+        var MAX = 640;
+        var scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        try {
+          await Shop.api("/api/menu/image/" + photoTarget, { method: "POST", body: { dataUrl: dataUrl } });
+          Shop.toast("Η φωτογραφία ενημερώθηκε ✓", "success");
+          await load();
+        } catch (err) { Shop.toast(err.message, "error"); }
+      };
+      img.onerror = function () { Shop.toast("Δεν ήταν δυνατή η ανάγνωση της εικόνας.", "error"); };
+      img.src = url;
+    });
+
+    async function load(rerender) {
+      var data = await Shop.api("/api/menu/all");
+      ingredients = data.ingredients;
+      products = data.products;
+      if (rerender !== false) { renderProducts(); renderIngredients(); }
+    }
+
+    document.getElementById("p-add").addEventListener("click", async function () {
+      var name = document.getElementById("p-name").value.trim();
+      if (!name) { Shop.toast("Δώσε πρώτα ένα όνομα.", "error"); return; }
+      try {
+        await Shop.api("/api/menu/products", {
+          method: "POST",
+          body: {
+            name: name,
+            category: document.getElementById("p-category").value,
+            subcategory: document.getElementById("p-sub").value.trim() || undefined,
+            description: document.getElementById("p-desc").value.trim() || undefined,
+            price_cents: Math.round(parseFloat(document.getElementById("p-price").value || "0") * 100),
+            recommended: document.getElementById("p-rec").checked,
+          },
+        });
+        document.getElementById("p-name").value = "";
+        document.getElementById("p-desc").value = "";
+        Shop.toast('Το "' + name + '" προστέθηκε στο μενού.', "success");
+        await load();
+      } catch (err) { Shop.toast(err.message, "error"); }
+    });
+
+    document.getElementById("i-add").addEventListener("click", async function () {
+      var name = document.getElementById("i-name").value.trim();
+      if (!name) { Shop.toast("Δώσε πρώτα ένα όνομα.", "error"); return; }
+      try {
+        await Shop.api("/api/menu/items", {
+          method: "POST",
+          body: {
+            name: name,
+            category: document.getElementById("i-category").value,
+            price_cents: Math.round(parseFloat(document.getElementById("i-price").value || "0") * 100),
+          },
+        });
+        document.getElementById("i-name").value = "";
+        Shop.toast('Το "' + name + '" προστέθηκε στα υλικά.', "success");
+        await load();
+      } catch (err) { Shop.toast(err.message, "error"); }
+    });
+
+    (async function () {
+      var me = await Shop.renderHeader("owner-menu");
+      if (!me || me.role !== "owner") { location.href = "/login.html?next=%2Fowner-menu.html"; return; }
+      await load();
+    })();
+  </script>
+</body>
+</html>

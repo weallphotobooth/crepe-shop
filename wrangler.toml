@@ -1,0 +1,54 @@
+name = "crepe-shop"
+main = "src/index.ts"
+compatibility_date = "2026-07-03"
+compatibility_flags = ["nodejs_compat"]
+
+# Static frontend served via Workers Static Assets.
+# run_worker_first is critical: without listing /ws explicitly, WebSocket
+# upgrade requests get swallowed by the static-assets 404 instead of
+# reaching the Durable Object.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/ws"]
+not_found_handling = "404-page"
+
+[[durable_objects.bindings]]
+name = "ORDER_HUB"
+class_name = "OrderHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["OrderHub"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "crepe-shop-db"
+# Placeholder works for `wrangler dev` (local emulation, no login needed).
+# For a real deploy: run `npx wrangler d1 create crepe-shop-db` and paste
+# the id it prints here. See SETUP.md.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[vars]
+# Base URL used in push/email links and Stripe redirect URLs.
+# After the first `wrangler deploy`, set this to your *.workers.dev URL and redeploy.
+PUBLIC_BASE_URL = "http://localhost:8787"
+
+# Web Push (VAPID, P-256). Public key is inherently public.
+VAPID_PUBLIC_KEY = "BD-7HFNqDaMkanMhnJ5wTB1vcTxXr8dxFtbMqqzrQEarn-h8H-9TEwFuNKPEJCv7woj14pJHmvAn_FSA2W8qgwE"
+VAPID_SUBJECT = "mailto:weallphotobooth@gmail.com"
+
+# --- Dev-convenience secrets ---------------------------------------------
+# Kept as plain vars so `wrangler dev` works with zero setup. Before a real
+# deploy you should move these two to real secrets:
+#   npx wrangler secret put SESSION_SECRET
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+# (then delete them from this file). See SETUP.md.
+SESSION_SECRET = "89XGglJfhsgqV96xDxc_BvNi8lUMSUUGtkuqWkKYJes"
+VAPID_PRIVATE_KEY = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgMtGuWgLOg6tvvOL0RPs-6dosIssppqPzbjjIrAinmCWhRANCAAQ_uxxTag2jJGpzIZyecEwdb3E8V6_HcRbWzKqs60BGq5_ofB_vUxMBbjSjxCQr-8KI9eKSR5rwJ_xUgNlvKoMB"
+
+# --- Optional enhancements (leave unset; the app no-ops gracefully) ------
+# RESEND_API_KEY     -> npx wrangler secret put RESEND_API_KEY
+# EMAIL_FROM         -> e.g. "Crêpe Shop <orders@yourdomain.com>" (var is fine)
+# STRIPE_SECRET_KEY  -> npx wrangler secret put STRIPE_SECRET_KEY
+# STRIPE_WEBHOOK_SECRET -> npx wrangler secret put STRIPE_WEBHOOK_SECRET

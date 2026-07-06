@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Φτιάξε τη δική σου κρέπα — Ο Μάγος</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="has-mobile-bar">
+  <header id="site-header"></header>
+
+  <main class="page wrap">
+    <h1 class="page-title">Φτιάξε τη δική σου κρέπα</h1>
+    <p class="page-sub">Διάλεξε βάση και πρόσθεσε όσα υλικά θες — η τιμή ενημερώνεται ζωντανά.</p>
+
+    <div class="builder-grid">
+      <aside class="side-nav" id="jump-nav" style="top:76px">
+        <a href="#sec-base" data-sec="sec-base" class="current">Βάση</a>
+        <a href="#sec-sweet" data-sec="sec-sweet">Γλυκά Υλικά</a>
+        <a href="#sec-savory" data-sec="sec-savory">Αλμυρά Υλικά</a>
+        <a href="#sec-extra" data-sec="sec-extra">Σως &amp; Έξτρα</a>
+      </aside>
+
+      <div>
+        <div class="search-box">
+          <input type="text" id="search" placeholder="Αναζήτηση υλικού… (π.χ. σοκολάτα)" autocomplete="off" />
+        </div>
+        <div id="menu-root"><div class="empty-state"><div class="big">🥞</div>Φόρτωση υλικών…</div></div>
+      </div>
+
+      <aside class="cart-panel">
+        <div class="card">
+          <h3 style="font-size:18px">Η κρέπα σου</h3>
+          <div class="build-lines" id="build-lines"><div class="muted">Διάλεξε πρώτα μια βάση.</div></div>
+          <div class="panel-total"><span>Σύνολο κρέπας</span><span id="build-total">0.00 €</span></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn btn-primary" id="add-btn" style="flex:1" disabled>Προσθήκη στο καλάθι</button>
+          </div>
+          <div class="cart-mini" id="cart-mini"></div>
+          <a class="btn btn-secondary" href="/cart.html" id="checkout-btn" style="width:100%;margin-top:12px;display:none">
+            Ολοκλήρωση παραγγελίας →
+          </a>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="mobile-bar">
+    <div>
+      <div style="font-weight:700" id="m-total">0.00 €</div>
+      <div style="font-size:12px;opacity:.9" id="m-desc">Διάλεξε πρώτα μια βάση</div>
+    </div>
+    <div class="row" style="gap:8px">
+      <button class="btn btn-secondary btn-sm" id="m-add" disabled>Προσθήκη</button>
+      <a class="btn btn-secondary btn-sm" href="/cart.html">Καλάθι (<span id="m-count">0</span>)</a>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    Shop.renderHeader();
+
+    var SECTIONS = [
+      { key: "base", id: "sec-base", title: "Διάλεξε βάση", note: "Κάθε κρέπα ξεκινά με μία (υποχρεωτικό)." },
+      { key: "sweet", id: "sec-sweet", title: "Γλυκά Υλικά", note: "Όσα θέλεις." },
+      { key: "savory", id: "sec-savory", title: "Αλμυρά Υλικά", note: "Για τους λάτρεις της αλμυρής." },
+      { key: "extra", id: "sec-extra", title: "Σως & Έξτρα", note: "Οι τελευταίες πινελιές." },
+    ];
+
+    var menu = null;
+    var byId = new Map();
+    var selection = { baseId: null, toppings: new Set() };
+
+    function render() {
+      var root = document.getElementById("menu-root");
+      root.innerHTML = SECTIONS.map(function (sec) {
+        var items = menu[sec.key] || [];
+        var rows = items.map(function (ing) {
+          return '<div class="ing-row" data-id="' + ing.id + '" data-cat="' + sec.key + '" data-name="' + Shop.esc(ing.name.toLowerCase()) + '">' +
+            '<div class="icon">' + Shop.thumbHtml(ing) + "</div>" +
+            '<div class="info"><div class="name">' + Shop.esc(ing.name) + "</div>" +
+            '<div class="price">' + (sec.key === "base" ? "" : "+ ") + Shop.money(ing.price_cents) + "</div></div>" +
+            '<div class="pick">✓</div></div>';
+        }).join("");
+        return '<section class="menu-section" id="' + sec.id + '">' +
+          '<div class="section-head"><h2>' + sec.title + '</h2><span class="chev">⌃</span></div>' +
+          '<div class="section-body"><p class="muted" style="font-size:13px;margin:8px 2px">' + sec.note + "</p>" +
+          (rows || '<p class="muted">Δεν υπάρχουν διαθέσιμα υλικά.</p>') + "</div></section>";
+      }).join("");
+
+      root.querySelectorAll(".ing-row").forEach(function (row) {
+        row.addEventListener("click", function () { toggle(row.dataset.id, row.dataset.cat); });
+      });
+      root.querySelectorAll(".section-head").forEach(function (head) {
+        head.addEventListener("click", function () { head.parentElement.classList.toggle("collapsed"); });
+      });
+      syncSelected();
+    }
+
+    function toggle(id, cat) {
+      if (cat === "base") selection.baseId = selection.baseId === id ? null : id;
+      else if (selection.toppings.has(id)) selection.toppings.delete(id);
+      else selection.toppings.add(id);
+      syncSelected();
+      updatePanel();
+    }
+
+    function syncSelected() {
+      document.querySelectorAll(".ing-row").forEach(function (row) {
+        row.classList.toggle("selected", row.dataset.id === selection.baseId || selection.toppings.has(row.dataset.id));
+      });
+    }
+
+    function currentBuild() {
+      var lines = [], total = 0;
+      if (selection.baseId && byId.has(selection.baseId)) {
+        var b = byId.get(selection.baseId);
+        lines.push(b); total += b.price_cents;
+      }
+      selection.toppings.forEach(function (id) {
+        var ing = byId.get(id);
+        if (ing) { lines.push(ing); total += ing.price_cents; }
+      });
+      return { lines: lines, total: total };
+    }
+
+    function updatePanel() {
+      var cb = currentBuild();
+      var host = document.getElementById("build-lines");
+      host.innerHTML = cb.lines.length === 0
+        ? '<div class="muted">Διάλεξε πρώτα μια βάση.</div>'
+        : cb.lines.map(function (l) {
+            return '<div class="line"><span>' + Shop.emojiFor(l.name) + " " + Shop.esc(l.name) +
+              '</span><span class="muted">' + Shop.money(l.price_cents) + "</span></div>";
+          }).join("");
+      document.getElementById("build-total").textContent = Shop.money(cb.total);
+      document.getElementById("m-total").textContent = Shop.money(cb.total);
+      var ready = Boolean(selection.baseId);
+      document.getElementById("add-btn").disabled = !ready;
+      document.getElementById("m-add").disabled = !ready;
+      document.getElementById("m-desc").textContent = ready
+        ? (cb.lines.length - 1) + " υλικά επιλεγμένα"
+        : "Διάλεξε πρώτα μια βάση";
+      renderCartMini();
+    }
+
+    function renderCartMini() {
+      var items = Shop.cartGet();
+      var host = document.getElementById("cart-mini");
+      var checkout = document.getElementById("checkout-btn");
+      document.getElementById("m-count").textContent = items.reduce(function (n, i) { return n + i.quantity; }, 0);
+      if (!items.length) { host.innerHTML = ""; checkout.style.display = "none"; return; }
+      var total = 0;
+      host.innerHTML =
+        '<div style="font-weight:700;font-size:13px;margin-bottom:5px">Στο καλάθι σου</div>' +
+        items.map(function (it) {
+          total += it.unitPriceCents * it.quantity;
+          return '<div class="line"><span>' + it.quantity + "× " + Shop.esc(it.name) +
+            "</span><span>" + Shop.money(it.unitPriceCents * it.quantity) + "</span></div>";
+        }).join("") +
+        '<div class="line" style="font-weight:700;color:var(--ink)"><span>Σύνολο</span><span>' +
+        Shop.money(total) + "</span></div>";
+      checkout.style.display = "";
+      Shop.updateCartBadge();
+    }
+
+    function addToOrder() {
+      var cb = currentBuild();
+      if (!selection.baseId) return;
+      var base = byId.get(selection.baseId);
+      var toppingNames = cb.lines.slice(1).map(function (l) { return l.name; });
+      var name = base.name +
+        (toppingNames.length ? " · " + toppingNames.slice(0, 3).join(", ") + (toppingNames.length > 3 ? "…" : "") : "");
+      Shop.cartAdd({
+        baseId: selection.baseId,
+        ingredientIds: Array.from(selection.toppings),
+        name: name,
+        unitPriceCents: cb.total, // μόνο για εμφάνιση — ο server επανυπολογίζει
+        quantity: 1,
+      });
+      selection.baseId = null;
+      selection.toppings.clear();
+      syncSelected();
+      updatePanel();
+      Shop.toast("Η κρέπα μπήκε στο καλάθι 🥞", "success");
+    }
+    document.getElementById("add-btn").addEventListener("click", addToOrder);
+    document.getElementById("m-add").addEventListener("click", addToOrder);
+
+    document.getElementById("search").addEventListener("input", function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll(".ing-row").forEach(function (row) {
+        row.style.display = !q || row.dataset.name.indexOf(q) !== -1 ? "" : "none";
+      });
+    });
+
+    var spy = new IntersectionObserver(function (entries) {
+      var visible = entries.filter(function (e) { return e.isIntersecting; })
+        .sort(function (a, b) { return a.boundingClientRect.top - b.boundingClientRect.top; });
+      if (!visible.length) return;
+      var id = visible[0].target.id;
+      document.querySelectorAll("#jump-nav a").forEach(function (a) {
+        a.classList.toggle("current", a.dataset.sec === id);
+      });
+    }, { rootMargin: "-20% 0px -65% 0px" });
+
+    (async function () {
+      var data = await Shop.api("/api/menu");
+      menu = data.menu;
+      byId = new Map(Object.keys(menu).reduce(function (acc, k) {
+        menu[k].forEach(function (i) { acc.push([i.id, i]); });
+        return acc;
+      }, []));
+      render();
+      var pre = new URLSearchParams(location.search).get("base");
+      if (pre && byId.has(pre)) { selection.baseId = pre; syncSelected(); }
+      updatePanel();
+      document.querySelectorAll(".menu-section").forEach(function (sec) { spy.observe(sec); });
+    })();
+  </script>
+</body>
+</html>

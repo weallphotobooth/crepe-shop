@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Οι παραγγελίες μου — Ο Μάγος</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="page wrap" style="max-width:760px">
+    <h1 class="page-title">Οι παραγγελίες μου</h1>
+    <p class="page-sub">Πάτησε σε μια παραγγελία για να δεις τη ζωντανή πορεία της.</p>
+    <div id="list" class="stack"><div class="empty-state"><div class="big">🥞</div>Φόρτωση…</div></div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    Shop.renderHeader("orders");
+    var BADGE = { received: "blue", preparing: "blue", ready: "green", out_for_delivery: "green", completed: "gray", cancelled: "red" };
+    (async function () {
+      var orders;
+      try {
+        orders = (await Shop.api("/api/orders/mine")).orders;
+      } catch (err) {
+        if (err.status === 401) { location.href = "/login.html?next=%2Forders.html"; return; }
+        document.getElementById("list").innerHTML = '<div class="empty-state">' + Shop.esc(err.message) + "</div>";
+        return;
+      }
+      var host = document.getElementById("list");
+      if (!orders.length) {
+        host.innerHTML = '<div class="card empty-state"><div class="big">🍽️</div>' +
+          '<p>Δεν έχεις κάνει ακόμη παραγγελία.</p><a class="btn btn-primary" href="/">Δες το μενού</a></div>';
+        return;
+      }
+      host.innerHTML = orders.map(function (o) {
+        var meta = Shop.STATUS_META[o.status] || { label: o.status, icon: "•" };
+        return '<a class="card" style="display:block;text-decoration:none;color:inherit" href="/order-status.html?id=' + o.id + '">' +
+          '<div class="spread">' +
+            "<div><strong>#" + o.id.slice(0, 8) + "</strong> · " +
+              (o.fulfillment_type === "delivery" ? "🛵 Διανομή" : "🏃 Παραλαβή") +
+              '<div class="muted" style="font-size:12.5px">' + Shop.esc(o.created_at) + " UTC</div></div>" +
+            '<div class="row"><span class="badge ' + (BADGE[o.status] || "gray") + '">' + meta.icon + " " + meta.label + "</span>" +
+            "<strong>" + Shop.money(o.total_cents) + "</strong></div>" +
+          "</div>" +
+          '<div class="muted" style="font-size:13px;margin-top:6px">' +
+            o.items.map(function (it) { return it.quantity + "× " + Shop.esc(it.crepe_name); }).join(" · ") +
+          "</div></a>";
+      }).join("");
+    })();
+  </script>
+</body>
+</html>

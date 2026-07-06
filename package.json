@@ -1,0 +1,21 @@
+{
+  "name": "crepe-shop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Online ordering system for a crepe shop on Cloudflare Workers",
+  "scripts": {
+    "dev": "wrangler dev --port 8799",
+    "deploy": "wrangler deploy",
+    "migrate:local": "wrangler d1 execute crepe-shop-db --local --file=migrations/0001_init.sql -y",
+    "migrate:remote": "wrangler d1 execute crepe-shop-db --remote --file=migrations/0001_init.sql -y",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250705.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

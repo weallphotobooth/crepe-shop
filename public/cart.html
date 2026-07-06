@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Το καλάθι μου — Ο Μάγος</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="page wrap" style="max-width:760px">
+    <h1 class="page-title">Το καλάθι μου</h1>
+    <p class="page-sub">Σχεδόν έτοιμοι — λίγα στοιχεία ακόμη.</p>
+
+    <div id="empty" class="card empty-state" style="display:none">
+      <div class="big">🛒</div>
+      <p>Το καλάθι σου είναι άδειο.</p>
+      <div class="row" style="justify-content:center">
+        <a class="btn btn-primary" href="/">Δες το μενού</a>
+        <a class="btn btn-secondary" href="/order.html">Φτιάξε κρέπα</a>
+      </div>
+    </div>
+
+    <div id="content" style="display:none" class="stack">
+      <div class="card">
+        <h3 style="font-size:18px">Προϊόντα</h3>
+        <div id="items"></div>
+        <div class="panel-total" style="font-size:17px"><span>Σύνολο</span><span id="total">0.00 €</span></div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:18px">Παραλαβή ή διανομή;</h3>
+        <div class="choice-row" id="fulfillment">
+          <div class="choice selected" data-v="pickup">🏃 Παραλαβή<small>Από το κατάστημα</small></div>
+          <div class="choice" data-v="delivery">🛵 Διανομή<small>Στην πόρτα σου</small></div>
+        </div>
+        <div id="address-wrap" style="display:none;margin-top:14px">
+          <label class="field"><span>Διεύθυνση παράδοσης</span>
+            <textarea id="address" rows="2" placeholder="Οδός, αριθμός, όροφος, περιοχή…"></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:18px">Τα στοιχεία σου</h3>
+        <label class="field"><span>Όνομα</span><input type="text" id="name" required /></label>
+        <label class="field"><span>Τηλέφωνο</span><input type="tel" id="phone" required /></label>
+        <label class="field"><span>Σχόλια για το κατάστημα (προαιρετικό)</span>
+          <textarea id="notes" rows="2" placeholder="Αλλεργίες, χωρίς σως, χτύπα το κουδούνι…"></textarea>
+        </label>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:18px">Πληρωμή</h3>
+        <div class="choice-row" id="payment">
+          <div class="choice selected" data-v="cash">💵 Κατά την παράδοση<small>Μετρητά ή κάρτα στο χέρι</small></div>
+          <div class="choice" data-v="online">💳 Online<small>Κάρτα μέσω Stripe</small></div>
+        </div>
+      </div>
+
+      <div class="form-error" id="error"></div>
+      <button class="btn btn-primary" id="place" style="width:100%;font-size:16px;padding:14px">
+        Αποστολή παραγγελίας
+      </button>
+      <p class="muted center" style="font-size:12.5px">Μπορείς να ακυρώσεις όσο η παραγγελία είναι ακόμη σε κατάσταση «Ελήφθη».</p>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    var fulfillment = "pickup";
+    var payment = "cash";
+
+    function renderItems() {
+      var items = Shop.cartGet();
+      document.getElementById("empty").style.display = items.length ? "none" : "";
+      document.getElementById("content").style.display = items.length ? "" : "none";
+      var host = document.getElementById("items");
+      var total = 0;
+      host.innerHTML = items.map(function (it, idx) {
+        total += it.unitPriceCents * it.quantity;
+        return '<div class="spread" style="padding:10px 0;border-bottom:1px dashed var(--line)">' +
+          "<div><strong>" + Shop.esc(it.name) + "</strong>" +
+          '<div class="muted" style="font-size:12.5px">' + Shop.money(it.unitPriceCents) + " / τεμάχιο</div></div>" +
+          '<div class="row" style="gap:8px">' +
+            '<button class="qty-btn" data-qty="-1" data-i="' + idx + '">−</button>' +
+            "<strong>" + it.quantity + "</strong>" +
+            '<button class="qty-btn" data-qty="1" data-i="' + idx + '">+</button>' +
+            '<button class="btn btn-danger btn-sm" data-del="' + idx + '">Αφαίρεση</button>' +
+          "</div></div>";
+      }).join("");
+      document.getElementById("total").textContent = Shop.money(total);
+      host.querySelectorAll("[data-qty]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var items = Shop.cartGet();
+          var it = items[Number(b.dataset.i)];
+          it.quantity = Math.max(1, Math.min(20, it.quantity + Number(b.dataset.qty)));
+          Shop.cartSet(items); renderItems();
+        });
+      });
+      host.querySelectorAll("[data-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var items = Shop.cartGet();
+          items.splice(Number(b.dataset.del), 1);
+          Shop.cartSet(items); renderItems();
+        });
+      });
+      Shop.updateCartBadge();
+    }
+
+    function wireChoices(id, cb) {
+      document.querySelectorAll("#" + id + " .choice").forEach(function (c) {
+        c.addEventListener("click", function () {
+          document.querySelectorAll("#" + id + " .choice").forEach(function (x) { x.classList.remove("selected"); });
+          c.classList.add("selected");
+          cb(c.dataset.v);
+        });
+      });
+    }
+    wireChoices("fulfillment", function (v) {
+      fulfillment = v;
+      document.getElementById("address-wrap").style.display = v === "delivery" ? "" : "none";
+    });
+    wireChoices("payment", function (v) { payment = v; });
+
+    document.getElementById("place").addEventListener("click", async function () {
+      var errEl = document.getElementById("error");
+      errEl.classList.remove("show");
+      var btn = document.getElementById("place");
+      btn.disabled = true;
+      try {
+        var me = await Shop.getMe();
+        if (!me) { location.href = "/login.html?next=" + encodeURIComponent("/cart.html"); return; }
+        var items = Shop.cartGet().map(function (it) {
+          return it.productId
+            ? { productId: it.productId, quantity: it.quantity }
+            : { crepeName: it.name, baseId: it.baseId, ingredientIds: it.ingredientIds, quantity: it.quantity };
+        });
+        var res = await Shop.api("/api/orders", {
+          method: "POST",
+          body: {
+            items: items,
+            fulfillmentType: fulfillment,
+            address: document.getElementById("address").value,
+            customerName: document.getElementById("name").value,
+            phone: document.getElementById("phone").value,
+            notes: document.getElementById("notes").value,
+            paymentMethod: payment,
+          },
+        });
+        Shop.cartClear();
+        if (res.checkoutUrl) {
+          location.href = res.checkoutUrl;
+        } else {
+          if (res.stripeFallback) sessionStorage.setItem("stripe-fallback", "1");
+          location.href = "/order-status.html?id=" + res.order.id;
+        }
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.add("show");
+        btn.disabled = false;
+      }
+    });
+
+    (async function () {
+      Shop.renderHeader("cart");
+      renderItems();
+      var me = await Shop.getMe();
+      if (me) {
+        document.getElementById("name").value = me.name || "";
+        document.getElementById("phone").value = me.phone || "";
+        if (me.defaultAddress) document.getElementById("address").value = me.defaultAddress;
+      }
+      if (new URLSearchParams(location.search).get("cancelled")) {
+        Shop.toast("Η online πληρωμή ακυρώθηκε. Η παραγγελία σου είναι στις «Οι παραγγελίες μου» — μπορείς να πληρώσεις κατά την παράδοση.", "error");
+      }
+    })();
+  </script>
+</body>
+</html>

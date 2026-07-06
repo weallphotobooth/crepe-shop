@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Πορεία παραγγελίας — Ο Μάγος</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="page wrap" style="max-width:680px">
+    <div id="root"><div class="empty-state"><div class="big">🥞</div>Αναζήτηση παραγγελίας…</div></div>
+  </main>
+
+  <script src="/js/app.js"></script>
+  <script>
+    Shop.renderHeader();
+    var orderId = new URLSearchParams(location.search).get("id");
+    var order = null;
+    var liveDot = false;
+
+    function trackerHtml() {
+      if (order.status === "cancelled") {
+        return '<div class="card center" style="margin:16px 0"><div style="font-size:40px">🚫</div>' +
+          "<h3>Η παραγγελία ακυρώθηκε</h3>" +
+          '<p class="muted">Πεινάς ακόμα; <a href="/">Δες το μενού</a>.</p></div>';
+      }
+      var flow = Shop.statusFlow(order.fulfillment_type);
+      var cur = flow.indexOf(order.status);
+      return '<div class="tracker">' + flow.map(function (st, i) {
+        var meta = Shop.STATUS_META[st];
+        var cls = i < cur ? "done" : i === cur ? "current" : "pending";
+        return '<div class="step ' + cls + '">' +
+          '<div class="rail"><div class="dot">' + (i < cur ? "✓" : meta.icon) + '</div><div class="bar"></div></div>' +
+          '<div class="meta"><div class="t">' + meta.label + '</div><div class="d">' + meta.desc + "</div></div></div>";
+      }).join("") + "</div>";
+    }
+
+    function render() {
+      var paidBadge = order.payment_method === "online"
+        ? (order.payment_status === "paid"
+            ? '<span class="badge green">Πληρωμένη online</span>'
+            : '<span class="badge blue">Αναμονή online πληρωμής</span>')
+        : '<span class="badge gray">Πληρωμή κατά την παράδοση</span>';
+      var items = order.items.map(function (it) {
+        return "<li>" + it.quantity + "× <strong>" + Shop.esc(it.crepe_name) + "</strong> — " +
+          Shop.money(it.unit_price_cents * it.quantity) +
+          (it.ingredients.length > 1
+            ? '<div class="muted" style="font-size:12.5px">' +
+              it.ingredients.map(function (g) { return Shop.esc(g.name); }).join(" · ") + "</div>"
+            : "") + "</li>";
+      }).join("");
+
+      document.getElementById("root").innerHTML =
+        '<h1 class="page-title">Παραγγελία <span style="font-family:monospace;font-size:20px">#' + order.id.slice(0, 8) + "</span></h1>" +
+        '<p class="page-sub">' +
+          (order.fulfillment_type === "delivery" ? "🛵 Διανομή στη διεύθυνση: " + Shop.esc(order.address || "") : "🏃 Παραλαβή από το κατάστημα") +
+          " · " + paidBadge +
+          ' <span class="badge ' + (liveDot ? "green" : "gray") + '" id="live-dot">' + (liveDot ? "● ζωντανά" : "○ σύνδεση…") + "</span></p>" +
+        '<div class="card">' + trackerHtml() +
+          '<ul class="items" style="padding-left:18px">' + items + "</ul>" +
+          '<div class="panel-total"><span>Σύνολο</span><span>' + Shop.money(order.total_cents) + "</span></div></div>" +
+        '<div class="row" style="margin-top:16px">' +
+          (order.status === "received" ? '<button class="btn btn-danger" id="cancel-btn">Ακύρωση παραγγελίας</button>' : "") +
+          '<button class="btn btn-secondary" id="push-btn">🔔 Ειδοποίησέ με για αλλαγές</button>' +
+          '<a class="btn btn-ghost" href="/orders.html">Ιστορικό παραγγελιών</a>' +
+        "</div>";
+
+      var cancelBtn = document.getElementById("cancel-btn");
+      if (cancelBtn) cancelBtn.addEventListener("click", async function () {
+        if (!confirm("Σίγουρα θέλεις να ακυρώσεις την παραγγελία;")) return;
+        try {
+          var res = await Shop.api("/api/orders/" + order.id + "/cancel", { method: "POST" });
+          order = res.order; render();
+          Shop.toast("Η παραγγελία ακυρώθηκε.");
+        } catch (err) { Shop.toast(err.message, "error"); }
+      });
+
+      var pushBtn = document.getElementById("push-btn");
+      Shop.pushEnabled().then(function (on) {
+        if (on) { pushBtn.textContent = "🔔 Ειδοποιήσεις ενεργές"; pushBtn.disabled = true; }
+      });
+      pushBtn.addEventListener("click", async function () {
+        try {
+          await Shop.enablePush();
+          pushBtn.textContent = "🔔 Ειδοποιήσεις ενεργές";
+          pushBtn.disabled = true;
+          Shop.toast("Θα ειδοποιηθείς όταν αλλάξει η κατάσταση της παραγγελίας.", "success");
+        } catch (err) { Shop.toast(err.message, "error"); }
+      });
+    }
+
+    (async function () {
+      if (!orderId) {
+        document.getElementById("root").innerHTML =
+          '<div class="empty-state"><div class="big">🤔</div>Δεν βρέθηκε παραγγελία. <a href="/orders.html">Οι παραγγελίες μου</a></div>';
+        return;
+      }
+      try {
+        var res = await Shop.api("/api/orders/" + orderId);
+        order = res.order;
+      } catch (err) {
+        if (err.status === 401) { location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search); return; }
+        document.getElementById("root").innerHTML =
+          '<div class="empty-state"><div class="big">🤷</div>' + Shop.esc(err.message) + "</div>";
+        return;
+      }
+      render();
+      if (sessionStorage.getItem("stripe-fallback")) {
+        sessionStorage.removeItem("stripe-fallback");
+        Shop.toast("Η online πληρωμή δεν είναι ακόμη διαθέσιμη — η παραγγελία καταχωρήθηκε με πληρωμή κατά την παράδοση.");
+      }
+      if (new URLSearchParams(location.search).get("paid")) {
+        Shop.toast("Η πληρωμή ολοκληρώθηκε — ευχαριστούμε! 💳", "success");
+      }
+      Shop.wsConnect("role=customer&orderId=" + encodeURIComponent(orderId), function (msg) {
+        if (msg.orderId !== orderId) return;
+        if (msg.type === "status_change") {
+          order.status = msg.status;
+          render();
+          var meta = Shop.STATUS_META[msg.status];
+          if (meta) Shop.toast(meta.icon + " " + meta.label + " — " + meta.desc, "success");
+        } else if (msg.type === "payment_update") {
+          order.payment_status = msg.paymentStatus;
+          render();
+        }
+      }, function () {
+        liveDot = true;
+        var el = document.getElementById("live-dot");
+        if (el) { el.className = "badge green"; el.textContent = "● ζωντανά"; }
+      });
+    })();
+  </script>
+</body>
+</html>

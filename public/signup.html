@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Εγγραφή — Ο Μάγος</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="page wrap" style="max-width:520px">
+    <h1 class="page-title">Δημιουργία λογαριασμού</h1>
+    <p class="page-sub">Για να παραγγέλνεις και να βλέπεις το ιστορικό σου.</p>
+    <div class="card">
+      <div class="form-error" id="error"></div>
+      <form id="form">
+        <label class="field"><span>Όνομα</span>
+          <input type="text" name="name" required autocomplete="name" />
+        </label>
+        <label class="field"><span>Email</span>
+          <input type="email" name="email" required autocomplete="email" />
+        </label>
+        <label class="field"><span>Τηλέφωνο (για ενημερώσεις παραγγελίας)</span>
+          <input type="tel" name="phone" autocomplete="tel" />
+        </label>
+        <label class="field"><span>Κωδικός (8+ χαρακτήρες)</span>
+          <input type="password" name="password" required minlength="8" autocomplete="new-password" />
+        </label>
+        <button class="btn btn-primary" type="submit" style="width:100%">Εγγραφή</button>
+      </form>
+      <p class="muted center" style="margin-top:16px">
+        Έχεις ήδη λογαριασμό; <a href="/login.html">Σύνδεση</a>
+      </p>
+    </div>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    Shop.renderHeader("signup");
+    document.getElementById("form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById("error");
+      errEl.classList.remove("show");
+      var fd = new FormData(e.target);
+      try {
+        await Shop.api("/api/auth/signup", {
+          method: "POST",
+          body: { name: fd.get("name"), email: fd.get("email"), phone: fd.get("phone"), password: fd.get("password") },
+        });
+        var next = new URLSearchParams(location.search).get("next");
+        location.href = next || "/";
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.add("show");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Σύνδεση — Ο Μάγος</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap&subset=greek" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="page wrap" style="max-width:520px">
+    <h1 class="page-title">Καλώς ήρθες ξανά</h1>
+    <p class="page-sub">Συνδέσου για να παραγγείλεις και να παρακολουθείς τις παραγγελίες σου.</p>
+    <div class="card">
+      <div class="form-error" id="error"></div>
+      <form id="form">
+        <label class="field"><span>Email</span>
+          <input type="email" name="email" required autocomplete="email" />
+        </label>
+        <label class="field"><span>Κωδικός</span>
+          <input type="password" name="password" required autocomplete="current-password" />
+        </label>
+        <button class="btn btn-primary" type="submit" style="width:100%">Σύνδεση</button>
+      </form>
+      <p class="muted center" style="margin-top:16px">
+        Νέος εδώ; <a href="/signup.html">Δημιούργησε λογαριασμό</a>
+      </p>
+    </div>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    Shop.renderHeader("login");
+    document.getElementById("form").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById("error");
+      errEl.classList.remove("show");
+      var fd = new FormData(e.target);
+      try {
+        var res = await Shop.api("/api/auth/login", {
+          method: "POST",
+          body: { email: fd.get("email"), password: fd.get("password") },
+        });
+        var next = new URLSearchParams(location.search).get("next");
+        location.href = next || (res.user.role === "owner" ? "/owner.html" : "/");
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.add("show");
+      }
+    });
+  </script>
+</body>
+</html>
